@@ -1,0 +1,17 @@
+{
+  "description": "Example evaluation dataset. Copy to evaluation_dataset.json after copying rag_retrieval_notes.md into data/documents and ingesting it.",
+  "examples": [
+    {
+      "question": "How does RRF combine dense and sparse retrieval results?",
+      "relevant_sources": ["rag_retrieval_notes.md"]
+    },
+    {
+      "question": "What do Recall@K and Precision@K measure?",
+      "relevant_sources": ["rag_retrieval_notes.md"]
+    },
+    {
+      "question": "What limitation applies to scanned PDF files?",
+      "relevant_sources": ["rag_retrieval_notes.md"]
+    }
+  ]
+}

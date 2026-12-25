@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+storage/chroma/**
+storage/ingestion_manifest.json
+storage/embedding_contract.json
+storage/*.sqlite3
+reports/
+models/
+.cache/
+.DS_Store
+Thumbs.db

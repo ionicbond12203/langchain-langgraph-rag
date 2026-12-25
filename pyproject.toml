@@ -1,0 +1,64 @@
+[project]
+name = "langchain-langgraph-rag"
+version = "0.2.0"
+description = "Local Qwen3 embeddings, Chroma hybrid retrieval, reranking, and LangGraph RAG."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+authors = [{ name = "RAG Project" }]
+dependencies = [
+    "langchain>=1.0,<2.0",
+    "langgraph>=1.0,<2.0",
+    "langchain-openai>=1.0,<2.0",
+    "langchain-chroma>=1.1,<2.0",
+    "langchain-text-splitters>=1.0,<2.0",
+    "langchain-classic>=1.7,<2.0",
+    "chromadb>=1.0,<2.0",
+    "pymupdf>=1.24,<2.0",
+    "python-docx>=1.1,<2.0",
+    "rank-bm25>=0.2,<1.0",
+    "pydantic-settings>=2.5,<3.0",
+    "python-dotenv>=1.0,<2.0",
+]
+
+[project.optional-dependencies]
+rerank = ["sentence-transformers>=5.0,<6.0"]
+
+[project.scripts]
+rag-doctor = "rag_app.cli:doctor_main"
+rag-ingest = "rag_app.cli:ingest_main"
+rag-query = "rag_app.cli:query_main"
+rag-evaluate = "rag_app.cli:evaluate_main"
+rag-smoke = "rag_app.cli:smoke_main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<10.0",
+    "pytest-cov>=6.0,<8.0",
+    "ruff>=0.14,<1.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rag_app"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

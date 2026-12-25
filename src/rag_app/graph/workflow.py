@@ -1,0 +1,73 @@
+"""LangGraph StateGraph composition for the modular RAG workflow."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+
+from rag_app.config.settings import Settings
+from rag_app.graph.edges import route_after_evidence, route_after_retrieval
+from rag_app.graph.nodes import (
+    analyze_query_node,
+    assemble_context_node,
+    final_response_node,
+    generate_answer_node,
+    rerank_node,
+    retrieve_node,
+    rewrite_query_node,
+    validate_evidence_node,
+)
+from rag_app.graph.state import RAGState
+
+
+def build_rag_graph(
+    *,
+    settings: Settings,
+    retriever: Any,
+    llm: Any,
+    reranker: Any | None,
+):
+    """Compile a real LangGraph StateGraph with explicit nodes and conditional edges."""
+    graph = StateGraph(RAGState)
+    graph.add_node("query_analysis", analyze_query_node)
+    graph.add_node(
+        "query_rewriting",
+        lambda state: rewrite_query_node(state, llm, settings.max_query_rewrites),
+    )
+    graph.add_node("retrieval", lambda state: retrieve_node(state, retriever, settings.hybrid_candidate_k))
+    graph.add_node(
+        "reranking",
+        lambda state: rerank_node(state, reranker, settings.final_top_k),
+    )
+    graph.add_node(
+        "context_assembly",
+        lambda state: assemble_context_node(state, settings.max_context_characters),
+    )
+    graph.add_node(
+        "evidence_validation",
+        lambda state: validate_evidence_node(
+            state, reranker, settings.min_evidence_documents
+        ),
+    )
+    graph.add_node("answer_generation", lambda state: generate_answer_node(state, llm))
+    graph.add_node("final_response", final_response_node)
+
+    graph.add_edge(START, "query_analysis")
+    graph.add_edge("query_analysis", "retrieval")
+    graph.add_conditional_edges(
+        "retrieval",
+        lambda state: route_after_retrieval(state, settings.max_query_rewrites),
+        {"rerank": "reranking", "rewrite": "query_rewriting", "final": "final_response"},
+    )
+    graph.add_edge("query_rewriting", "retrieval")
+    graph.add_edge("reranking", "context_assembly")
+    graph.add_edge("context_assembly", "evidence_validation")
+    graph.add_conditional_edges(
+        "evidence_validation",
+        route_after_evidence,
+        {"generate": "answer_generation", "final": "final_response"},
+    )
+    graph.add_edge("answer_generation", "final_response")
+    graph.add_edge("final_response", END)
+    return graph.compile()
