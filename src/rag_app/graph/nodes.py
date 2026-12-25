@@ -9,7 +9,7 @@ from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
-from rag_app.config.constants import NO_EVIDENCE_ANSWER, NO_EVIDENCE_ANSWER_ZH
+from rag_app.config.constants import NO_EVIDENCE_ANSWER
 from rag_app.graph.state import RAGState
 from rag_app.prompts.rag_prompts import (
     ANSWER_HUMAN,
@@ -22,10 +22,8 @@ from rag_app.prompts.rag_prompts import (
 logger = logging.getLogger(__name__)
 
 
-def _no_evidence_answer(query: str) -> str:
-    """Return a fixed evidence-shortfall message in the query's broad language family."""
-    if any("\u3400" <= char <= "\u9fff" for char in query):
-        return NO_EVIDENCE_ANSWER_ZH
+def _no_evidence_answer(_query: str) -> str:
+    """Return the fixed English evidence-shortfall message."""
     return NO_EVIDENCE_ANSWER
 
 
@@ -279,12 +277,10 @@ def generate_answer_node(state: RAGState, llm: Any) -> dict[str, Any]:
                 "generation_error": "",
                 "final_status": "insufficient_evidence",
             }
-        is_cjk = any("\u3400" <= char <= "\u9fff" for char in state["query"])
-        claim_labels = (
-            {"direct_evidence": "Direct evidence", "reasonable_inference": "Reasonable inference"}
-            if is_cjk
-            else {"direct_evidence": "Direct evidence", "reasonable_inference": "Reasoned inference"}
-        )
+        claim_labels = {
+            "direct_evidence": "Direct evidence",
+            "reasonable_inference": "Reasoned inference",
+        }
         rendered_claims = []
         for claim in claims:
             refs = []
