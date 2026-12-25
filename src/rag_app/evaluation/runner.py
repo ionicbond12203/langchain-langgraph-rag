@@ -251,8 +251,7 @@ class EvaluationRunner:
             ["", "## Retrieval metrics after reranking", "", "| Metric | Value |", "|---|---:|"]
         )
         lines.extend(
-            f"| {name} | {value if value is not None else 'N/A'} |"
-            for name, value in after.items()
+            f"| {name} | {value if value is not None else 'N/A'} |" for name, value in after.items()
         )
         lines.extend(
             [

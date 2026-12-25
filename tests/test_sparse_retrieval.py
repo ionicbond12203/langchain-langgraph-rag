@@ -64,7 +64,6 @@ def test_single_document_corpus_can_return_a_matching_bm25_result():
     retriever = BM25LangChainRetriever(documents=docs, k=3)
 
     assert [
-        doc.metadata["chunk_id"]
-        for doc in retriever.invoke("Qwen embedding unknown-term")
+        doc.metadata["chunk_id"] for doc in retriever.invoke("Qwen embedding unknown-term")
     ] == ["only"]
     assert retriever.invoke("unrelated astronomy question") == []

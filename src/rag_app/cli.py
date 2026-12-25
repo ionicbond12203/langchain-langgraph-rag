@@ -203,13 +203,9 @@ def main() -> int:
         return 0
     if args.command == "evaluate":
         settings = get_settings()
-        app = RAGApplication.create(
-            settings, enable_reranker=False if args.no_reranker else None
-        )
+        app = RAGApplication.create(settings, enable_reranker=False if args.no_reranker else None)
         dataset = EvaluationRunner.load_dataset(args.dataset or settings.evaluation_dataset)
-        runner = EvaluationRunner(
-            app.graph, app.llm, run_metadata=app.evaluation_metadata()
-        )
+        runner = EvaluationRunner(app.graph, app.llm, run_metadata=app.evaluation_metadata())
         report = runner.evaluate(dataset, k=args.k)
         for path in runner.write_report(report, settings.evaluation_output_dir):
             print(path.resolve())
