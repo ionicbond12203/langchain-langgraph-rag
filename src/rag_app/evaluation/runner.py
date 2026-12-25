@@ -6,7 +6,7 @@ import csv
 import hashlib
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +51,11 @@ class EvaluationRunner:
             if not isinstance(item, dict) or not str(item.get("question", "")).strip():
                 raise ValueError(f"Evaluation item {index} must contain a non-empty question")
             labels = item.get("relevant_chunk_ids") or item.get("relevant_sources")
-            if not isinstance(labels, list) or not labels or any(not str(label).strip() for label in labels):
+            if (
+                not isinstance(labels, list)
+                or not labels
+                or any(not str(label).strip() for label in labels)
+            ):
                 raise ValueError(
                     f"Evaluation item {index} needs a non-empty list of relevant_chunk_ids "
                     "or relevant_sources labels"
@@ -65,9 +69,7 @@ class EvaluationRunner:
             [("system", FAITHFULNESS_SYSTEM), ("human", FAITHFULNESS_HUMAN)]
         )
         try:
-            judge = self.llm.with_structured_output(
-                FaithfulnessResult, method="function_calling"
-            )
+            judge = self.llm.with_structured_output(FaithfulnessResult, method="function_calling")
             result = (prompt | judge).invoke({"answer": answer, "context": context})
             if not isinstance(result, FaithfulnessResult):
                 result = FaithfulnessResult.model_validate(result)
@@ -94,9 +96,7 @@ class EvaluationRunner:
             before = evaluate_ranking(
                 relevant, result.get("retrieved_docs", []), k=k, key=metric_key
             )
-            after = evaluate_ranking(
-                relevant, result.get("reranked_docs", []), k=k, key=metric_key
-            )
+            after = evaluate_ranking(relevant, result.get("reranked_docs", []), k=k, key=metric_key)
             context_docs = result.get("context_docs", [])
             context_metrics = evaluate_ranking(relevant, context_docs, k=k, key=metric_key)
             faithfulness = self._faithfulness(result.get("answer", ""), result.get("context", ""))
@@ -109,10 +109,12 @@ class EvaluationRunner:
                     "context_relevance_precision": context_metrics.get(f"precision@{k}", 0.0),
                     "answer_faithfulness": faithfulness,
                     "retrieved_sources": [
-                        doc.metadata.get("source_filename") for doc in result.get("retrieved_docs", [])
+                        doc.metadata.get("source_filename")
+                        for doc in result.get("retrieved_docs", [])
                     ],
                     "reranked_sources": [
-                        doc.metadata.get("source_filename") for doc in result.get("reranked_docs", [])
+                        doc.metadata.get("source_filename")
+                        for doc in result.get("reranked_docs", [])
                     ],
                     "retrieved_ranking": [
                         {
@@ -148,7 +150,7 @@ class EvaluationRunner:
             dataset, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
         )
         return {
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "dataset_sha256": hashlib.sha256(canonical_dataset.encode("utf-8")).hexdigest(),
             "run_metadata": self.run_metadata,
             "query_count": len(rows),
@@ -170,7 +172,9 @@ class EvaluationRunner:
         }
 
     @staticmethod
-    def write_report(report: dict[str, Any], output_dir: Path, stem: str = "rag-evaluation") -> tuple[Path, Path, Path]:
+    def write_report(
+        report: dict[str, Any], output_dir: Path, stem: str = "rag-evaluation"
+    ) -> tuple[Path, Path, Path]:
         output_dir.mkdir(parents=True, exist_ok=True)
         json_path = output_dir / f"{stem}.json"
         csv_path = output_dir / f"{stem}.csv"
@@ -203,7 +207,9 @@ class EvaluationRunner:
                         "faithfulness_score": faithfulness.get("score") if faithfulness else "",
                         "retrieved_sources": " | ".join(str(x) for x in row["retrieved_sources"]),
                         "reranked_sources": " | ".join(str(x) for x in row["reranked_sources"]),
-                        "retrieved_ranking": json.dumps(row["retrieved_ranking"], ensure_ascii=False),
+                        "retrieved_ranking": json.dumps(
+                            row["retrieved_ranking"], ensure_ascii=False
+                        ),
                         "reranked_ranking": json.dumps(row["reranked_ranking"], ensure_ascii=False),
                         "answer": row["answer"],
                     }
@@ -237,9 +243,17 @@ class EvaluationRunner:
                 "|---|---:|",
             ]
         )
-        lines.extend(f"| {name} | {value if value is not None else 'N/A'} |" for name, value in before.items())
-        lines.extend(["", "## Retrieval metrics after reranking", "", "| Metric | Value |", "|---|---:|"])
-        lines.extend(f"| {name} | {value if value is not None else 'N/A'} |" for name, value in after.items())
+        lines.extend(
+            f"| {name} | {value if value is not None else 'N/A'} |"
+            for name, value in before.items()
+        )
+        lines.extend(
+            ["", "## Retrieval metrics after reranking", "", "| Metric | Value |", "|---|---:|"]
+        )
+        lines.extend(
+            f"| {name} | {value if value is not None else 'N/A'} |"
+            for name, value in after.items()
+        )
         lines.extend(
             [
                 "",

@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import tempfile
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -30,7 +31,9 @@ class IngestionResult:
 class IngestionPipeline:
     """Load, section-split, deduplicate and index files with an atomic manifest."""
 
-    def __init__(self, vector_store: "ChromaStore", chunker: SectionAwareChunker, manifest_path: Path):
+    def __init__(
+        self, vector_store: ChromaStore, chunker: SectionAwareChunker, manifest_path: Path
+    ):
         self.vector_store = vector_store
         self.chunker = chunker
         self.manifest_path = manifest_path
@@ -47,7 +50,9 @@ class IngestionPipeline:
             data.setdefault("documents", {})
             return data
         except (OSError, json.JSONDecodeError, ValueError) as exc:
-            raise RuntimeError(f"Could not read ingestion manifest '{self.manifest_path}': {exc}") from exc
+            raise RuntimeError(
+                f"Could not read ingestion manifest '{self.manifest_path}': {exc}"
+            ) from exc
 
     def _save_manifest(self) -> None:
         self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,10 +66,8 @@ class IngestionPipeline:
                 os.fsync(handle.fileno())
             os.replace(temp_name, self.manifest_path)
         except Exception:
-            try:
+            with suppress(OSError):
                 os.unlink(temp_name)
-            except OSError:
-                pass
             raise
 
     def ingest_file(self, path: str | Path) -> IngestionResult:
@@ -75,7 +78,9 @@ class IngestionPipeline:
 
         if old_document_id == document_id:
             record = self.manifest["documents"].get(document_id, {})
-            return IngestionResult(file_path.name, document_id, len(record.get("chunk_ids", [])), "unchanged")
+            return IngestionResult(
+                file_path.name, document_id, len(record.get("chunk_ids", [])), "unchanged"
+            )
 
         # A content-identical file already indexed from another path is an alias, not a new vector set.
         existing_record = self.manifest["documents"].get(document_id)
@@ -130,7 +135,8 @@ class IngestionPipeline:
         aliases = old_record.setdefault("source_aliases", {})
         aliases.pop(source_key, None)
         remaining_keys = [
-            key for key, doc_id in self.manifest["sources"].items()
+            key
+            for key, doc_id in self.manifest["sources"].items()
             if doc_id == old_document_id and key != source_key
         ]
         if remaining_keys:
@@ -182,7 +188,9 @@ class IngestionPipeline:
         if old_ids:
             self.vector_store.delete(ids=old_ids)
 
-    def ingest_directory(self, directory: str | Path, recursive: bool = True) -> list[IngestionResult]:
+    def ingest_directory(
+        self, directory: str | Path, recursive: bool = True
+    ) -> list[IngestionResult]:
         root = Path(directory).expanduser().resolve()
         if not root.exists() or not root.is_dir():
             raise NotADirectoryError(root)

@@ -195,7 +195,9 @@ class Settings(BaseSettings):
     @classmethod
     def validate_minimum_evidence_documents(cls, value: int) -> int:
         if value < 1:
-            raise ValueError("min_evidence_documents must be >= 1 to prevent answer generation without evidence")
+            raise ValueError(
+                "min_evidence_documents must be >= 1 to prevent answer generation without evidence"
+            )
         return value
 
     @field_validator("llm_temperature")
@@ -216,7 +218,9 @@ class Settings(BaseSettings):
     @classmethod
     def validate_reranker_min_score(cls, value: float | None) -> float | None:
         if value is not None and not 0.0 <= value <= 1.0:
-            raise ValueError("reranker_min_score must be between 0 and 1 for the default sigmoid model")
+            raise ValueError(
+                "reranker_min_score must be between 0 and 1 for the default sigmoid model"
+            )
         return value
 
     @field_validator("dense_weight", "bm25_weight")
@@ -227,7 +231,7 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def validate_combined_settings(self) -> "Settings":
+    def validate_combined_settings(self) -> Settings:
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("chunk_overlap must be smaller than chunk_size")
         if self.hybrid_candidate_k < self.final_top_k:

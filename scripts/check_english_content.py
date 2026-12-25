@@ -48,9 +48,7 @@ def repository_text_files(root: Path) -> list[Path]:
         if not relative_path:
             continue
         path = root / relative_path
-        if path.is_file() and (
-            path.suffix.lower() in TEXT_SUFFIXES or path.name in TEXT_FILENAMES
-        ):
+        if path.is_file() and (path.suffix.lower() in TEXT_SUFFIXES or path.name in TEXT_FILENAMES):
             files.append(path)
     return sorted(files)
 
@@ -64,13 +62,9 @@ def scan_repository(root: Path) -> list[tuple[str, int, str]]:
         except UnicodeDecodeError:
             continue
         for line_number, line in enumerate(content.splitlines(), start=1):
-            offending = "".join(
-                character for character in line if is_cjk_ideograph(character)
-            )
+            offending = "".join(character for character in line if is_cjk_ideograph(character))
             if offending:
-                findings.append(
-                    (path.relative_to(root).as_posix(), line_number, offending)
-                )
+                findings.append((path.relative_to(root).as_posix(), line_number, offending))
     return findings
 
 
@@ -79,18 +73,13 @@ def main() -> int:
     findings = scan_repository(root)
     if findings:
         for path, line_number, characters in findings:
-            print(
-                f"{path}:{line_number}: contains CJK ideographs: {characters!r}"
-            )
+            print(f"{path}:{line_number}: contains CJK ideographs: {characters!r}")
         print(
             f"Found {len(findings)} line(s) containing CJK ideographs.",
             file=sys.stderr,
         )
         return 1
-    print(
-        "English-only repository check passed: no CJK ideographs found "
-        "in project text files."
-    )
+    print("English-only repository check passed: no CJK ideographs found in project text files.")
     return 0
 
 

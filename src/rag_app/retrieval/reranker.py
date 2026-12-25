@@ -99,7 +99,9 @@ class CrossEncoderRerankerService:
         pairs = [(query, document.page_content) for document in documents]
         scores = self.model.score(pairs)
         if len(scores) != len(documents):
-            raise RuntimeError("Cross-Encoder returned a score count inconsistent with candidate count")
+            raise RuntimeError(
+                "Cross-Encoder returned a score count inconsistent with candidate count"
+            )
         scored = sorted(zip(documents, scores, strict=True), key=lambda item: item[1], reverse=True)
         self._last_scores = {
             str(document.metadata.get("chunk_id", index)): float(score)

@@ -39,7 +39,9 @@ class LMStudioQwen3Embeddings(Embeddings):
             model_kwargs={"encoding_format": "float"},
         )
 
-    def _validate_vectors(self, vectors: Sequence[Sequence[float]], expected_count: int) -> list[list[float]]:
+    def _validate_vectors(
+        self, vectors: Sequence[Sequence[float]], expected_count: int
+    ) -> list[list[float]]:
         if len(vectors) != expected_count:
             raise RuntimeError(
                 f"LM Studio returned {len(vectors)} vectors for {expected_count} inputs"

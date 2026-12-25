@@ -47,13 +47,19 @@ def _build_parser() -> argparse.ArgumentParser:
 
     ingest = subparsers.add_parser("ingest", help="Index one file or a directory")
     ingest.add_argument("path", type=Path, help="Document file or directory")
-    ingest.add_argument("--no-recursive", action="store_true", help="Do not recurse into subdirectories")
-    ingest.add_argument("--delete", action="store_true", help="Delete the given indexed source path")
+    ingest.add_argument(
+        "--no-recursive", action="store_true", help="Do not recurse into subdirectories"
+    )
+    ingest.add_argument(
+        "--delete", action="store_true", help="Delete the given indexed source path"
+    )
 
     query = subparsers.add_parser("query", help="Ask a question against indexed documents")
     query.add_argument("question", help="Question to ask")
     query.add_argument("--filter", dest="metadata_filter", help="Chroma metadata filter as JSON")
-    query.add_argument("--no-reranker", action="store_true", help="Disable optional Cross-Encoder reranking")
+    query.add_argument(
+        "--no-reranker", action="store_true", help="Disable optional Cross-Encoder reranking"
+    )
 
     evaluate = subparsers.add_parser("evaluate", help="Run a labeled evaluation dataset")
     evaluate.add_argument("--dataset", type=Path, default=None)
@@ -128,13 +134,9 @@ def evaluate_main() -> int:
     parser.add_argument("--no-reranker", action="store_true")
     args = parser.parse_args()
     dataset_path = args.dataset or settings.evaluation_dataset
-    app = RAGApplication.create(
-        settings, enable_reranker=False if args.no_reranker else None
-    )
+    app = RAGApplication.create(settings, enable_reranker=False if args.no_reranker else None)
     dataset = EvaluationRunner.load_dataset(dataset_path)
-    runner = EvaluationRunner(
-        app.graph, app.llm, run_metadata=app.evaluation_metadata()
-    )
+    runner = EvaluationRunner(app.graph, app.llm, run_metadata=app.evaluation_metadata())
     report = runner.evaluate(dataset, k=args.k)
     paths = runner.write_report(report, settings.evaluation_output_dir)
     print("\n".join(str(path.resolve()) for path in paths))
@@ -144,9 +146,13 @@ def evaluate_main() -> int:
 def smoke_main() -> int:
     """Ping LM Studio embeddings and optionally OpenRouter chat completion."""
     parser = argparse.ArgumentParser(description="Smoke-test model endpoints")
-    parser.add_argument("--llm", action="store_true", help="Also send a minimal request to OpenRouter")
     parser.add_argument(
-        "--reranker", action="store_true", help="Also load the local CPU Cross-Encoder and score a test pair"
+        "--llm", action="store_true", help="Also send a minimal request to OpenRouter"
+    )
+    parser.add_argument(
+        "--reranker",
+        action="store_true",
+        help="Also load the local CPU Cross-Encoder and score a test pair",
     )
     args = parser.parse_args()
     settings = get_settings()
@@ -161,7 +167,9 @@ def smoke_main() -> int:
 
     if args.reranker:
         reranker = CrossEncoderRerankerService(settings)
-        score = reranker.model.score([("RAG retrieval", "A retrieved passage about vector search.")])[0]
+        score = reranker.model.score(
+            [("RAG retrieval", "A retrieved passage about vector search.")]
+        )[0]
         print(f"Cross-Encoder OK: model={settings.reranker_model}; device=cpu; score={score:.4f}")
 
     if args.llm:

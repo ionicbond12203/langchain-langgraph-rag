@@ -67,7 +67,9 @@ def evaluate_ranking(
     }
 
 
-def aggregate_metrics(rows: Sequence[dict[str, Any]], metric_names: Sequence[str]) -> dict[str, float | None]:
+def aggregate_metrics(
+    rows: Sequence[dict[str, Any]], metric_names: Sequence[str]
+) -> dict[str, float | None]:
     result: dict[str, float | None] = {}
     for name in metric_names:
         values = [float(row[name]) for row in rows if row.get(name) is not None]

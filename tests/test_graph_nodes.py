@@ -153,7 +153,11 @@ def test_evidence_validation_uses_strict_structured_llm_assessment():
         missing_information=[],
     )
     result = validate_evidence_node(
-        {"query": "How does RRF work?", "context": "RRF combines dense and sparse rankings.", "context_docs": [evidence]},
+        {
+            "query": "How does RRF work?",
+            "context": "RRF combines dense and sparse rankings.",
+            "context_docs": [evidence],
+        },
         reranker=None,
         min_documents=1,
         llm=FakeEvidenceLLM(assessment),
@@ -175,7 +179,11 @@ def test_evidence_validation_rejects_topically_related_but_insufficient_context(
         missing_information=["Evaluation results"],
     )
     result = validate_evidence_node(
-        {"query": "What were the evaluation results?", "context": "The paper discusses retrieval.", "context_docs": [evidence]},
+        {
+            "query": "What were the evaluation results?",
+            "context": "The paper discusses retrieval.",
+            "context_docs": [evidence],
+        },
         reranker=None,
         min_documents=1,
         llm=FakeEvidenceLLM(assessment),
@@ -204,7 +212,7 @@ def test_evidence_validation_fails_closed_when_openrouter_fails():
     assert final_response_node(result)["final_status"] == "evidence_validation_error"
 
 
-def test_no_evidence_response_uses_chinese_for_chinese_question():
+def test_no_evidence_response_is_english_for_multilingual_question():
     cjk_question = "\u9019\u7bc7\u8ad6\u6587\u7684\u4e3b\u8981\u767c\u73fe\u662f\u4ec0\u9ebc\uff1f"
     result = final_response_node({"query": cjk_question})
     assert result["final_status"] == "insufficient_evidence"

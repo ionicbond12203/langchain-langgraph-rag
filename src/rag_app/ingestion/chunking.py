@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import hashlib
 import re
-from collections.abc import Iterable
 
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -111,9 +111,12 @@ class SectionAwareChunker:
                 section_text = "\n".join(lines).strip()
                 if not section_text:
                     continue
-                section_id = hashlib.sha256(
-                    f"{source_doc.metadata.get('document_id', '')}:{source_doc.metadata.get('page_number', '')}:{heading}:{section_index}".encode("utf-8")
-                ).hexdigest()[:24]
+                section_identity = (
+                    f"{source_doc.metadata.get('document_id', '')}:"
+                    f"{source_doc.metadata.get('page_number', '')}:"
+                    f"{heading}:{section_index}"
+                )
+                section_id = hashlib.sha256(section_identity.encode()).hexdigest()[:24]
                 split_docs = self.splitter.create_documents(
                     [section_text],
                     metadatas=[
@@ -131,7 +134,7 @@ class SectionAwareChunker:
                         (
                             f"{source_doc.metadata.get('document_id', '')}|{source_doc.metadata.get('page_number')}|"
                             f"{heading}|{start_index}|{global_index}|{chunk.page_content}"
-                        ).encode("utf-8")
+                        ).encode()
                     ).hexdigest()
                     chunk.metadata.update(
                         {

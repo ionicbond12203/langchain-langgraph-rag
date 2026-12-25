@@ -49,7 +49,9 @@ class ChromaStore:
             if not isinstance(contract, dict):
                 raise ValueError("embedding contract must be a JSON object")
         except (OSError, json.JSONDecodeError, ValueError) as exc:
-            raise RuntimeError(f"Could not read embedding contract {self.contract_path}: {exc}") from exc
+            raise RuntimeError(
+                f"Could not read embedding contract {self.contract_path}: {exc}"
+            ) from exc
         required_fields = {
             "model_name",
             "base_url",
@@ -72,13 +74,17 @@ class ChromaStore:
         indexed_distance = contract["distance_metric"]
         identity_mismatches = []
         if indexed_model and indexed_model != self.embeddings.model_name:
-            identity_mismatches.append(f"model index={indexed_model!r}, configured={self.embeddings.model_name!r}")
+            identity_mismatches.append(
+                f"model index={indexed_model!r}, configured={self.embeddings.model_name!r}"
+            )
         if indexed_base_url and indexed_base_url != self.embeddings.base_url:
             identity_mismatches.append(
                 f"base_url index={indexed_base_url!r}, configured={self.embeddings.base_url!r}"
             )
         if indexed_instruction and indexed_instruction != self.embeddings.query_instruction:
-            identity_mismatches.append("Qwen3 query instruction differs from the stored embedding contract")
+            identity_mismatches.append(
+                "Qwen3 query instruction differs from the stored embedding contract"
+            )
         if indexed_collection and indexed_collection != self.settings.chroma_collection_name:
             identity_mismatches.append(
                 f"collection index={indexed_collection!r}, configured={self.settings.chroma_collection_name!r}"
@@ -93,9 +99,16 @@ class ChromaStore:
                 f"Embedding contract mismatch ({details}). Restore the original settings or rebuild the index."
             )
         indexed_dimension = contract["dimension"]
-        if isinstance(indexed_dimension, bool) or not isinstance(indexed_dimension, int) or indexed_dimension < 1:
+        if (
+            isinstance(indexed_dimension, bool)
+            or not isinstance(indexed_dimension, int)
+            or indexed_dimension < 1
+        ):
             raise RuntimeError("Embedding contract contains an invalid vector dimension")
-        if self.embeddings.expected_dimension and indexed_dimension != self.embeddings.expected_dimension:
+        if (
+            self.embeddings.expected_dimension
+            and indexed_dimension != self.embeddings.expected_dimension
+        ):
             raise RuntimeError(
                 f"Configured embedding dimension {self.embeddings.expected_dimension} does not match "
                 f"the index dimension {indexed_dimension}."

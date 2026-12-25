@@ -40,9 +40,7 @@ def build_rag_graph(
     )
     graph.add_node(
         "retrieval",
-        lambda state: retrieve_node(
-            state, retriever, settings.hybrid_candidate_k, has_documents
-        ),
+        lambda state: retrieve_node(state, retriever, settings.hybrid_candidate_k, has_documents),
     )
     graph.add_node(
         "reranking",
@@ -54,9 +52,7 @@ def build_rag_graph(
     )
     graph.add_node(
         "evidence_validation",
-        lambda state: validate_evidence_node(
-            state, reranker, settings.min_evidence_documents, llm
-        ),
+        lambda state: validate_evidence_node(state, reranker, settings.min_evidence_documents, llm),
     )
     graph.add_node("answer_generation", lambda state: generate_answer_node(state, llm))
     graph.add_node("final_response", final_response_node)
@@ -65,11 +61,7 @@ def build_rag_graph(
     graph.add_edge("query_analysis", "retrieval")
     # Rewriting is meaningful only if an LLM is configured. Ingestion-only graph
     # construction keeps the path deterministic and does not repeat an unchanged query.
-    max_rewrites = (
-        settings.max_query_rewrites
-        if llm is not None and allow_query_rewrites
-        else 0
-    )
+    max_rewrites = settings.max_query_rewrites if llm is not None and allow_query_rewrites else 0
     graph.add_conditional_edges(
         "retrieval",
         lambda state: route_after_retrieval(state, max_rewrites),

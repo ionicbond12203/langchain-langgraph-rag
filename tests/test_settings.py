@@ -57,7 +57,9 @@ def test_env_example_template_loads_without_required_secrets() -> None:
 
 
 def test_chunking_and_candidate_configuration_is_validated() -> None:
-    settings = Settings(_env_file=None, chunk_size=900, chunk_overlap=100, hybrid_candidate_k=15, final_top_k=5)
+    settings = Settings(
+        _env_file=None, chunk_size=900, chunk_overlap=100, hybrid_candidate_k=15, final_top_k=5
+    )
     assert settings.chunk_size == 900
     assert settings.hybrid_candidate_k == 15
 
@@ -109,13 +111,15 @@ def test_lm_studio_embedding_endpoint_must_be_local():
 
 
 def test_python_runtime_requirement_is_fixed_to_311():
-    from pathlib import Path
     import tomllib
+    from pathlib import Path
 
     project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["requires-python"] == ">=3.11,<3.12"
     assert "torch>=2.5,<3.0" in project["project"]["optional-dependencies"]["rerank"]
-    assert "sentence-transformers>=6.3,<7.0" in project["project"]["optional-dependencies"]["rerank"]
+    assert (
+        "sentence-transformers>=6.3,<7.0" in project["project"]["optional-dependencies"]["rerank"]
+    )
     assert project["tool"]["uv"]["sources"]["torch"]["index"] == "pytorch-cpu"
 
 

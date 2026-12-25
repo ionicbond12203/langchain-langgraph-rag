@@ -4,7 +4,7 @@ from rag_app.config.constants import ACADEMIC_SECTION_HEADINGS, SUPPORTED_DOCUME
 
 
 def test_supported_document_extensions_cover_requested_formats() -> None:
-    assert SUPPORTED_DOCUMENT_EXTENSIONS == {".pdf", ".txt", ".md", ".docx"}
+    assert {".pdf", ".txt", ".md", ".docx"} == SUPPORTED_DOCUMENT_EXTENSIONS
 
 
 def test_academic_section_names_are_normalized() -> None:

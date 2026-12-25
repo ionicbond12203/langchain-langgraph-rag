@@ -14,8 +14,7 @@ def test_reranker_sorts_candidates_and_respects_final_top_k():
     settings = Settings(_env_file=None, final_top_k=2, reranker_min_score=0.4)
     service = CrossEncoderRerankerService(settings, model=FixedScoreCrossEncoder())
     docs = [
-        Document(page_content=f"candidate {i}", metadata={"chunk_id": str(i)})
-        for i in range(3)
+        Document(page_content=f"candidate {i}", metadata={"chunk_id": str(i)}) for i in range(3)
     ]
 
     ranked = service.rerank("query", docs)

@@ -86,7 +86,9 @@ class BM25LangChainRetriever(BaseRetriever):
 
     def model_post_init(self, context: Any) -> None:
         del context
-        self._tokenized_documents = [tokenize_multilingual(doc.page_content) for doc in self.documents]
+        self._tokenized_documents = [
+            tokenize_multilingual(doc.page_content) for doc in self.documents
+        ]
         for tokens in self._tokenized_documents:
             for token in set(tokens):
                 self._document_frequency[token] = self._document_frequency.get(token, 0) + 1

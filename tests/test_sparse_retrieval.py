@@ -14,8 +14,14 @@ def test_multilingual_tokenizer_handles_english_and_chinese():
 
 def test_bm25_retriever_returns_relevant_document_and_applies_filter():
     docs = [
-        Document(page_content="Reciprocal rank fusion combines ranked retrieval lists.", metadata={"chunk_id": "a", "kind": "paper"}),
-        Document(page_content="A cooking recipe explains how to bake bread.", metadata={"chunk_id": "b", "kind": "recipe"}),
+        Document(
+            page_content="Reciprocal rank fusion combines ranked retrieval lists.",
+            metadata={"chunk_id": "a", "kind": "paper"},
+        ),
+        Document(
+            page_content="A cooking recipe explains how to bake bread.",
+            metadata={"chunk_id": "b", "kind": "recipe"},
+        ),
     ]
     retriever = BM25LangChainRetriever(documents=docs, k=2, metadata_filter={"kind": "paper"})
     results = retriever.invoke("reciprocal rank fusion")
@@ -52,8 +58,13 @@ def test_sparse_candidate_is_retained_even_when_bm25_score_is_zero():
 
 
 def test_single_document_corpus_can_return_a_matching_bm25_result():
-    docs = [Document(page_content="Qwen embedding model architecture", metadata={"chunk_id": "only"})]
+    docs = [
+        Document(page_content="Qwen embedding model architecture", metadata={"chunk_id": "only"})
+    ]
     retriever = BM25LangChainRetriever(documents=docs, k=3)
 
-    assert [doc.metadata["chunk_id"] for doc in retriever.invoke("Qwen embedding unknown-term")] == ["only"]
+    assert [
+        doc.metadata["chunk_id"]
+        for doc in retriever.invoke("Qwen embedding unknown-term")
+    ] == ["only"]
     assert retriever.invoke("unrelated astronomy question") == []

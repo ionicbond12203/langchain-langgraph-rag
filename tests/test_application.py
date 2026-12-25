@@ -1,4 +1,3 @@
-
 from rag_app.application import RAGApplication
 
 
@@ -81,9 +80,7 @@ def test_disabled_reranker_is_never_loaded(monkeypatch):
     def unexpected_reranker(*args, **kwargs):
         raise AssertionError("Reranker should remain disabled")
 
-    monkeypatch.setattr(
-        application_module, "CrossEncoderRerankerService", unexpected_reranker
-    )
+    monkeypatch.setattr(application_module, "CrossEncoderRerankerService", unexpected_reranker)
     app = RAGApplication(
         settings=object(),
         embeddings=object(),

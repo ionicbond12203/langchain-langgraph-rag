@@ -40,7 +40,7 @@ class RAGApplication:
         metadata_filter: dict[str, Any] | None = None,
         enable_llm: bool = True,
         enable_reranker: bool | None = None,
-    ) -> "RAGApplication":
+    ) -> RAGApplication:
         config = settings or get_settings()
         embeddings = LMStudioQwen3Embeddings(config)
         store = ChromaStore(config, embeddings)

@@ -28,7 +28,9 @@ def _no_evidence_answer(_query: str) -> str:
 
 
 class AnswerClaim(BaseModel):
-    statement: str = Field(min_length=1, description="One factual statement supported by the supplied evidence")
+    statement: str = Field(
+        min_length=1, description="One factual statement supported by the supplied evidence"
+    )
     claim_type: Literal["direct_evidence", "reasonable_inference"] = Field(
         description=(
             "Use direct_evidence when the source explicitly states the claim; use "
@@ -67,7 +69,9 @@ def analyze_query_node(state: RAGState) -> dict[str, Any]:
         "query_analysis": {
             "character_count": len(query),
             "word_count": len(query.split()),
-            "language_hint": "CJK" if any("\u3400" <= char <= "\u9fff" for char in query) else "Latin",
+            "language_hint": "CJK"
+            if any("\u3400" <= char <= "\u9fff" for char in query)
+            else "Latin",
         },
     }
 
@@ -85,7 +89,9 @@ def rewrite_query_node(state: RAGState, llm: Any, max_rewrites: int) -> dict[str
         if rewritten:
             logger.info("Query rewritten for a retry")
             return {"search_query": rewritten, "rewrite_attempts": attempts + 1}
-    except Exception as exc:  # Keep the original query if query rewriting is rate-limited/unavailable.
+    except (
+        Exception
+    ) as exc:  # Keep the original query if query rewriting is rate-limited/unavailable.
         logger.warning("Query rewrite failed; retaining original query: %s", exc)
     return {"rewrite_attempts": attempts + 1}
 
@@ -187,13 +193,19 @@ def validate_evidence_node(
     if len(documents) < min_documents:
         return {
             "evidence_sufficient": False,
-            "evidence_validation": {"rationale": "Too few retrieved context documents", "missing_information": []},
+            "evidence_validation": {
+                "rationale": "Too few retrieved context documents",
+                "missing_information": [],
+            },
             "evidence_validation_error": "",
         }
     if reranker is not None and not reranker.score_sufficient(documents):
         return {
             "evidence_sufficient": False,
-            "evidence_validation": {"rationale": "Reranker score gate was not met", "missing_information": []},
+            "evidence_validation": {
+                "rationale": "Reranker score gate was not met",
+                "missing_information": [],
+            },
             "evidence_validation_error": "",
         }
     if llm is None:
@@ -228,9 +240,7 @@ def validate_evidence_node(
 def generate_answer_node(state: RAGState, llm: Any) -> dict[str, Any]:
     if llm is None:
         return {"generation_error": "OpenRouter LLM is not configured"}
-    prompt = ChatPromptTemplate.from_messages(
-        [("system", ANSWER_SYSTEM), ("human", ANSWER_HUMAN)]
-    )
+    prompt = ChatPromptTemplate.from_messages([("system", ANSWER_SYSTEM), ("human", ANSWER_HUMAN)])
     try:
         structured_llm = llm.with_structured_output(AnswerDraft, method="function_calling")
         draft = (prompt | structured_llm).invoke(
@@ -247,7 +257,9 @@ def generate_answer_node(state: RAGState, llm: Any) -> dict[str, Any]:
         claims: list[dict[str, Any]] = []
         citation_map: dict[str, dict[str, Any]] = {}
         for claim in draft.claims:
-            valid_ids = [chunk_id for chunk_id in claim.evidence_chunk_ids if chunk_id in docs_by_id]
+            valid_ids = [
+                chunk_id for chunk_id in claim.evidence_chunk_ids if chunk_id in docs_by_id
+            ]
             if not valid_ids:
                 continue
             claim_citations = []

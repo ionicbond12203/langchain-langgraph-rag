@@ -69,9 +69,7 @@ def load_text(path: Path, document_id: str) -> list[Document]:
     text = path.read_text(encoding="utf-8-sig").strip()
     if not text:
         return []
-    return [
-        Document(page_content=text, metadata=_base_metadata(path, document_id, None))
-    ]
+    return [Document(page_content=text, metadata=_base_metadata(path, document_id, None))]
 
 
 def load_docx(path: Path, document_id: str) -> list[Document]:
