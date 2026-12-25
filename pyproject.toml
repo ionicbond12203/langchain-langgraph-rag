@@ -1,6 +1,6 @@
 [project]
 name = "langchain-langgraph-rag"
-version = "0.3.0"
+version = "0.3.1"
 description = "Local Qwen3 embeddings, Chroma hybrid retrieval, reranking, and LangGraph RAG."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"

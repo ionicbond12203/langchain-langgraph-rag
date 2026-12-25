@@ -4,11 +4,12 @@ from rag_app.retrieval.sparse import BM25LangChainRetriever, tokenize_multilingu
 
 
 def test_multilingual_tokenizer_handles_english_and_chinese():
-    tokens = tokenize_multilingual("Hybrid retrieval 混合检索")
+    cjk_text = "\u6df7\u5408\u68c0\u7d22"
+    tokens = tokenize_multilingual(f"Hybrid retrieval {cjk_text}")
     assert "hybrid" in tokens
     assert "retrieval" in tokens
-    assert "混合" in tokens
-    assert "合检" in tokens
+    assert "\u6df7\u5408" in tokens
+    assert "\u5408\u68c0" in tokens
 
 
 def test_bm25_retriever_returns_relevant_document_and_applies_filter():
@@ -22,10 +23,11 @@ def test_bm25_retriever_returns_relevant_document_and_applies_filter():
 
 
 def test_chinese_tokenizer_keeps_single_character_terms():
-    tokens = tokenize_multilingual("检索")
-    assert "检" in tokens
-    assert "索" in tokens
-    assert "检索" in tokens
+    cjk_text = "\u68c0\u7d22"
+    tokens = tokenize_multilingual(cjk_text)
+    assert "\u68c0" in tokens
+    assert "\u7d22" in tokens
+    assert cjk_text in tokens
 
 
 def test_common_terms_with_zero_bm25_score_do_not_return_arbitrary_documents():

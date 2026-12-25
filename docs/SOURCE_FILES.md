@@ -84,3 +84,11 @@ This index links the complete first-party source tree file by file. Generated/ru
 - [`.env.example`](../.env.example)
 - [`.gitignore`](../.gitignore)
 - [`README.md`](../README.md)
+
+
+## Repository language check
+
+- [scripts/check_english_content.py](../scripts/check_english_content.py)
+- [tests/test_repository_language.py](../tests/test_repository_language.py)
+- [CHANGELOG.md](../CHANGELOG.md)
+- [docs/windows-validation-2026-12-25.md](windows-validation-2026-12-25.md)

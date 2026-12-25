@@ -281,7 +281,7 @@ def generate_answer_node(state: RAGState, llm: Any) -> dict[str, Any]:
             }
         is_cjk = any("\u3400" <= char <= "\u9fff" for char in state["query"])
         claim_labels = (
-            {"direct_evidence": "原文證據", "reasonable_inference": "合理推論"}
+            {"direct_evidence": "Direct evidence", "reasonable_inference": "Reasonable inference"}
             if is_cjk
             else {"direct_evidence": "Direct evidence", "reasonable_inference": "Reasoned inference"}
         )

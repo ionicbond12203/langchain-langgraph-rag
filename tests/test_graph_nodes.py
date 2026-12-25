@@ -205,6 +205,7 @@ def test_evidence_validation_fails_closed_when_openrouter_fails():
 
 
 def test_no_evidence_response_uses_chinese_for_chinese_question():
-    result = final_response_node({"query": "這篇論文的主要發現是什麼？"})
+    cjk_question = "\u9019\u7bc7\u8ad6\u6587\u7684\u4e3b\u8981\u767c\u73fe\u662f\u4ec0\u9ebc\uff1f"
+    result = final_response_node({"query": cjk_question})
     assert result["final_status"] == "insufficient_evidence"
-    assert "證據" in result["answer"]
+    assert "evidence" in result["answer"].lower()

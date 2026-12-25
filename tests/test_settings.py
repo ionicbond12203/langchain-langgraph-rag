@@ -88,7 +88,7 @@ def test_local_embedding_and_reranker_performance_settings_are_configurable():
     assert settings.lm_studio_timeout_seconds == 45
     assert settings.lm_studio_max_retries == 4
     assert settings.reranker_batch_size == 4
-    assert str(settings.reranker_cache_dir) == "models/test-reranker-cache"
+    assert settings.reranker_cache_dir.as_posix() == "models/test-reranker-cache"
 
 
 @pytest.mark.parametrize("threshold", [-0.1, 1.1])
