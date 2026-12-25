@@ -30,6 +30,7 @@ class RAGApplication:
     reranker: Any | None
     graph: Any
     metadata_filter: dict[str, Any] | None = None
+    reranker_requested: bool = False
 
     @classmethod
     def create(
@@ -62,6 +63,7 @@ class RAGApplication:
             llm=llm,
             reranker=reranker,
             allow_query_rewrites=has_documents,
+            has_documents=store.has_documents,
         )
         return cls(
             settings=config,
@@ -73,6 +75,7 @@ class RAGApplication:
             reranker=reranker,
             graph=graph,
             metadata_filter=metadata_filter,
+            reranker_requested=use_reranker,
         )
 
     def evaluation_metadata(self) -> dict[str, Any]:
@@ -92,17 +95,34 @@ class RAGApplication:
             "bm25_weight": self.settings.bm25_weight,
             "rrf_constant": self.settings.rrf_constant,
             "similarity_threshold": self.settings.similarity_threshold,
-            "reranker_enabled": self.reranker is not None,
-            "reranker_model": self.settings.reranker_model if self.reranker else None,
-            "reranker_device": self.settings.reranker_device if self.reranker else None,
+            "reranker_enabled": self.reranker_requested,
+            "reranker_model": self.settings.reranker_model if self.reranker_requested else None,
+            "reranker_device": self.settings.reranker_device if self.reranker_requested else None,
             "reranker_min_score": self.settings.reranker_min_score,
             "llm_model": self.settings.openrouter_model if self.llm else None,
         }
+
+    def _ensure_reranker(self) -> None:
+        """Load the optional local model on first query after the index has documents."""
+        if self.reranker is not None or not self.reranker_requested:
+            return
+        if not self.store.has_documents():
+            return
+        self.reranker = CrossEncoderRerankerService(self.settings)
+        self.graph = build_rag_graph(
+            settings=self.settings,
+            retriever=self.retriever,
+            llm=self.llm,
+            reranker=self.reranker,
+            allow_query_rewrites=True,
+            has_documents=self.store.has_documents,
+        )
 
     def query(self, question: str) -> dict[str, Any]:
         """Run a user query through the compiled LangGraph and persist detected dimension."""
         if not question.strip():
             raise ValueError("Question cannot be blank")
+        self._ensure_reranker()
         result = self.graph.invoke({"query": question})
         self.store.persist_embedding_contract()
         return result
@@ -118,6 +138,7 @@ class RAGApplication:
             llm=self.llm,
             reranker=self.reranker,
             allow_query_rewrites=self.store.has_documents(),
+            has_documents=self.store.has_documents,
         )
 
     def ingest_path(self, path: str | Path, *, recursive: bool = True):

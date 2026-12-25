@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 from docx import Document as DocxFile
 
 from rag_app.ingestion.loaders import load_file

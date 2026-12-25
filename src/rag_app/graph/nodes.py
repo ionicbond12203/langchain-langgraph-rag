@@ -92,7 +92,21 @@ def rewrite_query_node(state: RAGState, llm: Any, max_rewrites: int) -> dict[str
     return {"rewrite_attempts": attempts + 1}
 
 
-def retrieve_node(state: RAGState, retriever: Any, candidate_k: int) -> dict[str, Any]:
+def retrieve_node(
+    state: RAGState,
+    retriever: Any,
+    candidate_k: int,
+    has_documents: Any | None = None,
+) -> dict[str, Any]:
+    # Avoid calling Chroma at all for an empty collection. Some vector-store/client
+    # versions raise on query() when a collection has no vectors; this is a normal
+    # user state, not a retrieval infrastructure failure.
+    if has_documents is not None and not has_documents():
+        return {
+            "retrieved_docs": [],
+            "retrieval_attempts": int(state.get("retrieval_attempts", 0)) + 1,
+            "retrieval_error": "",
+        }
     try:
         documents = retriever.invoke(state.get("search_query", state["query"]))
         return {

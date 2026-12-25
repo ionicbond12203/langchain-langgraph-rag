@@ -184,16 +184,18 @@ class Settings(BaseSettings):
             raise ValueError("request timeout must be > 0")
         return value
 
-    @field_validator(
-        "openrouter_max_retries",
-        "lm_studio_max_retries",
-        "max_query_rewrites",
-        "min_evidence_documents",
-    )
+    @field_validator("openrouter_max_retries", "lm_studio_max_retries", "max_query_rewrites")
     @classmethod
     def validate_non_negative_integer(cls, value: int) -> int:
         if value < 0:
             raise ValueError("value must be >= 0")
+        return value
+
+    @field_validator("min_evidence_documents")
+    @classmethod
+    def validate_minimum_evidence_documents(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("min_evidence_documents must be >= 1 to prevent answer generation without evidence")
         return value
 
     @field_validator("llm_temperature")

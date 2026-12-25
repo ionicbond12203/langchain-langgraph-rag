@@ -7,6 +7,8 @@ __pycache__/
 .coverage
 htmlcov/
 storage/chroma/**
+data/documents/*
+!data/documents/.gitkeep
 storage/ingestion_manifest.json
 storage/embedding_contract.json
 storage/*.sqlite3

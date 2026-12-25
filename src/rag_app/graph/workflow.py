@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
@@ -28,6 +29,7 @@ def build_rag_graph(
     llm: Any,
     reranker: Any | None,
     allow_query_rewrites: bool = True,
+    has_documents: Callable[[], bool] | None = None,
 ):
     """Compile a real LangGraph StateGraph with explicit nodes and conditional edges."""
     graph = StateGraph(RAGState)
@@ -36,7 +38,12 @@ def build_rag_graph(
         "query_rewriting",
         lambda state: rewrite_query_node(state, llm, settings.max_query_rewrites),
     )
-    graph.add_node("retrieval", lambda state: retrieve_node(state, retriever, settings.hybrid_candidate_k))
+    graph.add_node(
+        "retrieval",
+        lambda state: retrieve_node(
+            state, retriever, settings.hybrid_candidate_k, has_documents
+        ),
+    )
     graph.add_node(
         "reranking",
         lambda state: rerank_node(state, reranker, settings.final_top_k),

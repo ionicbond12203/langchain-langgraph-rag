@@ -108,10 +108,19 @@ class BM25LangChainRetriever(BaseRetriever):
         # occur in every document can otherwise receive a tiny positive score.
         # Exclude corpus-wide terms from the query to avoid arbitrary matches.
         corpus_size = len(self.documents)
-        discriminative_tokens = [
-            token for token in query_tokens
-            if 0 < self._document_frequency.get(token, 0) < corpus_size
-        ]
+        if corpus_size == 1:
+            # In a single-document corpus every matching term is, by definition,
+            # corpus-wide. Keep the query terms; the posting-list intersection
+            # below still prevents unrelated queries from returning that document.
+            discriminative_tokens = [
+                token for token in query_tokens if self._document_frequency.get(token, 0) > 0
+            ]
+        else:
+            discriminative_tokens = [
+                token
+                for token in query_tokens
+                if 0 < self._document_frequency.get(token, 0) < corpus_size
+            ]
         if not discriminative_tokens:
             return []
         scores = self._bm25.get_scores(discriminative_tokens)

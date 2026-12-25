@@ -51,3 +51,26 @@ def test_empty_collection_disables_rewrite_even_when_llm_is_configured():
     assert result["retrieval_attempts"] == 1
     assert result["final_status"] == "insufficient_evidence"
     assert llm.calls == 0
+
+
+def test_empty_index_short_circuits_before_vector_store_retriever():
+    class MustNotBeCalledRetriever:
+        def invoke(self, _query):
+            raise AssertionError("empty indexes must not call Chroma retrieval")
+
+    settings = Settings(_env_file=None, max_query_rewrites=1, reranker_enabled=False)
+    graph = build_rag_graph(
+        settings=settings,
+        retriever=MustNotBeCalledRetriever(),
+        llm=None,
+        reranker=None,
+        allow_query_rewrites=False,
+        has_documents=lambda: False,
+    )
+
+    result = graph.invoke({"query": "What evidence is available?"})
+
+    assert result["retrieval_attempts"] == 1
+    assert result["retrieved_docs"] == []
+    assert result["final_status"] == "insufficient_evidence"
+    assert result["retrieval_error"] == ""

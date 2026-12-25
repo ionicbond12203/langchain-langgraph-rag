@@ -262,6 +262,8 @@ langchain_langgraph_rag/
 │   ├── examples/
 │   └── evaluation/
 ├── docs/
+│   ├── PROJECT_CONTEXT.md
+│   ├── SOURCE_FILES.md
 │   ├── architecture.md
 │   ├── verification-report.md
 │   └── git-workflow.md
@@ -306,3 +308,8 @@ langchain_langgraph_rag/
 在真實現有環境（Pydantic Settings / Pytest / PyMuPDF / python-docx）執行的基礎設定測試有獨立紀錄；另以臨時、未納入專案的 LangChain / LangGraph 相容性 stub 執行整套邏輯測試。stub 測試只能驗證本專案節點、狀態、資料處理和路由邏輯，不代表官方套件 API 或 Vector DB 真實整合測試通過。請以 `docs/verification-report.md` 的環境、命令和結果為準。
 
 以下仍須在目標機器驗收：真實 LangChain / LangGraph / Chroma API compatibility、LM Studio Qwen Embedding、Chroma restart persistence、OpenRouter tool-based structured output、Cross-Encoder 模型下載和 CPU latency。首次執行 `uv run rag-smoke --reranker` 會下載 reranker checkpoint；首次執行 `uv run rag-smoke --llm` 會產生 OpenRouter API 用量。本交付不會把 stub 測試、靜態編譯或設定測試表述為真實 API 端到端測試。
+
+
+## 14. 專案維護筆記
+
+若要延續開發或切換工作環境，先閱讀 `docs/PROJECT_CONTEXT.md`；該文件記錄模組分工、核心不變量、Git 備份點與目前測試限制，避免重新推斷架構。

@@ -47,3 +47,11 @@ def test_sparse_candidate_is_retained_even_when_bm25_score_is_zero():
     # With two documents, rank-bm25 can assign IDF=0 to a term present in only
     # one document. The posting-list match still carries a useful retrieval signal.
     assert [doc.metadata["chunk_id"] for doc in retriever.invoke("unique")] == ["a"]
+
+
+def test_single_document_corpus_can_return_a_matching_bm25_result():
+    docs = [Document(page_content="Qwen embedding model architecture", metadata={"chunk_id": "only"})]
+    retriever = BM25LangChainRetriever(documents=docs, k=3)
+
+    assert [doc.metadata["chunk_id"] for doc in retriever.invoke("Qwen embedding unknown-term")] == ["only"]
+    assert retriever.invoke("unrelated astronomy question") == []

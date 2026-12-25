@@ -11,7 +11,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 from docx import Document as DocxFile
 from docx.oxml.ns import qn
 from docx.table import Table

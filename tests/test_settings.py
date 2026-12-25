@@ -117,3 +117,8 @@ def test_python_runtime_requirement_is_fixed_to_311():
     assert "torch>=2.5,<3.0" in project["project"]["optional-dependencies"]["rerank"]
     assert "sentence-transformers>=6.3,<7.0" in project["project"]["optional-dependencies"]["rerank"]
     assert project["tool"]["uv"]["sources"]["torch"]["index"] == "pytorch-cpu"
+
+
+def test_minimum_evidence_documents_must_be_at_least_one():
+    with pytest.raises(ValidationError, match="min_evidence_documents"):
+        Settings(_env_file=None, min_evidence_documents=0)
