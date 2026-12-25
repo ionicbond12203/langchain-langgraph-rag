@@ -39,3 +39,20 @@ def test_docx_loader_preserves_heading_metadata(tmp_path: Path):
     assert docs
     assert docs[0].metadata["document_type"] == "docx"
     assert docs[0].metadata["section_heading"] == "Methodology"
+
+
+def test_docx_loader_keeps_tables_in_document_order(tmp_path: Path):
+    path = tmp_path / "ordered.docx"
+    docx = DocxFile()
+    docx.add_heading("Methodology", level=1)
+    docx.add_paragraph("Text before the table.")
+    table = docx.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Dataset"
+    table.cell(0, 1).text = "Training split"
+    docx.add_paragraph("Text after the table.")
+    docx.save(path)
+
+    _, docs = load_file(path)
+    combined = "\n".join(doc.page_content for doc in docs)
+    assert combined.index("Text before the table.") < combined.index("Dataset")
+    assert combined.index("Dataset") < combined.index("Text after the table.")

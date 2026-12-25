@@ -44,3 +44,22 @@ def test_academic_materials_and_methods_heading_is_normalized():
     chunks = SectionAwareChunker(chunk_size=120, chunk_overlap=10).split_documents([source])
     assert chunks
     assert chunks[0].metadata["section_heading"] == "methodology"
+
+
+def test_academic_section_heading_carries_across_pdf_page_boundary():
+    first_page = Document(
+        page_content="Abstract\nThis is the abstract.\n\n1. Introduction\nThe introduction begins.",
+        metadata={"document_id": "paper-1", "source_filename": "paper.pdf", "page_number": 1},
+    )
+    second_page = Document(
+        page_content="The introduction continues on the next PDF page without repeating its heading.",
+        metadata={"document_id": "paper-1", "source_filename": "paper.pdf", "page_number": 2},
+    )
+
+    chunks = SectionAwareChunker(chunk_size=200, chunk_overlap=20).split_documents(
+        [first_page, second_page]
+    )
+
+    continued = [chunk for chunk in chunks if chunk.metadata["page_number"] == 2]
+    assert continued
+    assert all(chunk.metadata["section_heading"] == "introduction" for chunk in continued)

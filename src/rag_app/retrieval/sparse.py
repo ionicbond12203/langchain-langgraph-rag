@@ -26,6 +26,9 @@ def tokenize_multilingual(text: str) -> list[str]:
             if len(match) == 1:
                 tokens.append(match)
             else:
+                # Character unigrams improve recall for short Chinese queries; bigrams
+                # preserve more specific adjacent-term matches without a heavy tokenizer.
+                tokens.extend(match)
                 tokens.extend(match[index : index + 2] for index in range(len(match) - 1))
         else:
             tokens.append(match)
@@ -79,10 +82,14 @@ class BM25LangChainRetriever(BaseRetriever):
 
     _bm25: BM25Okapi | None = PrivateAttr(default=None)
     _tokenized_documents: list[list[str]] = PrivateAttr(default_factory=list)
+    _document_frequency: dict[str, int] = PrivateAttr(default_factory=dict)
 
     def model_post_init(self, context: Any) -> None:
         del context
         self._tokenized_documents = [tokenize_multilingual(doc.page_content) for doc in self.documents]
+        for tokens in self._tokenized_documents:
+            for token in set(tokens):
+                self._document_frequency[token] = self._document_frequency.get(token, 0) + 1
         non_empty = [tokens for tokens in self._tokenized_documents if tokens]
         if non_empty:
             self._bm25 = BM25Okapi(self._tokenized_documents)
@@ -97,15 +104,25 @@ class BM25LangChainRetriever(BaseRetriever):
         query_tokens = tokenize_multilingual(query)
         if not query_tokens or self._bm25 is None:
             return []
-        scores = self._bm25.get_scores(query_tokens)
+        # rank-bm25 applies an epsilon floor to negative IDF values, so terms that
+        # occur in every document can otherwise receive a tiny positive score.
+        # Exclude corpus-wide terms from the query to avoid arbitrary matches.
+        corpus_size = len(self.documents)
+        discriminative_tokens = [
+            token for token in query_tokens
+            if 0 < self._document_frequency.get(token, 0) < corpus_size
+        ]
+        if not discriminative_tokens:
+            return []
+        scores = self._bm25.get_scores(discriminative_tokens)
         ranked = sorted(
             (
                 (float(score), index, document)
                 for index, (score, document) in enumerate(zip(scores, self.documents, strict=False))
                 if _matches_filter(document.metadata, self.metadata_filter)
-                and set(query_tokens).intersection(self._tokenized_documents[index])
+                and set(discriminative_tokens).intersection(self._tokenized_documents[index])
             ),
             key=lambda row: row[0],
             reverse=True,
         )
-        return [document for score, _, document in ranked[: self.k]]
+        return [document for _, _, document in ranked[: self.k]]

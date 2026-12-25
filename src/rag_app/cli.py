@@ -11,10 +11,11 @@ from typing import Any
 
 from rag_app import __version__
 from rag_app.application import RAGApplication
-from rag_app.embeddings.lm_studio import LMStudioQwen3Embeddings
-from rag_app.llm.openrouter import build_chat_model
 from rag_app.config.settings import get_settings
+from rag_app.embeddings.lm_studio import LMStudioQwen3Embeddings
 from rag_app.evaluation.runner import EvaluationRunner
+from rag_app.llm.openrouter import build_chat_model
+from rag_app.retrieval.reranker import CrossEncoderRerankerService
 from rag_app.utils.logging import configure_logging
 
 
@@ -83,7 +84,7 @@ def ingest_main() -> int:
     # No OpenRouter or Cross-Encoder is required for indexing.
     app = RAGApplication.create(settings, enable_llm=False, enable_reranker=False)
     if args.delete:
-        deleted = app.ingestion.delete_document(args.path)
+        deleted = app.delete_path(args.path)
         print("deleted" if deleted else "not_found")
         return 0
     results = app.ingest_path(args.path, recursive=not args.no_recursive)
@@ -131,7 +132,9 @@ def evaluate_main() -> int:
         settings, enable_reranker=False if args.no_reranker else None
     )
     dataset = EvaluationRunner.load_dataset(dataset_path)
-    runner = EvaluationRunner(app.graph, app.llm)
+    runner = EvaluationRunner(
+        app.graph, app.llm, run_metadata=app.evaluation_metadata()
+    )
     report = runner.evaluate(dataset, k=args.k)
     paths = runner.write_report(report, settings.evaluation_output_dir)
     print("\n".join(str(path.resolve()) for path in paths))
@@ -142,6 +145,9 @@ def smoke_main() -> int:
     """Ping LM Studio embeddings and optionally OpenRouter chat completion."""
     parser = argparse.ArgumentParser(description="Smoke-test model endpoints")
     parser.add_argument("--llm", action="store_true", help="Also send a minimal request to OpenRouter")
+    parser.add_argument(
+        "--reranker", action="store_true", help="Also load the local CPU Cross-Encoder and score a test pair"
+    )
     args = parser.parse_args()
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -152,6 +158,11 @@ def smoke_main() -> int:
     if not document_vectors or len(query_vector) != len(document_vectors[0]):
         raise RuntimeError("LM Studio query/document embedding dimensions do not match")
     print(f"LM Studio OK: model={embeddings.model_name}, dimensions={len(query_vector)}")
+
+    if args.reranker:
+        reranker = CrossEncoderRerankerService(settings)
+        score = reranker.model.score([("RAG retrieval", "A retrieved passage about vector search.")])[0]
+        print(f"Cross-Encoder OK: model={settings.reranker_model}; device=cpu; score={score:.4f}")
 
     if args.llm:
         llm = build_chat_model(settings)
@@ -167,7 +178,7 @@ def main() -> int:
     if args.command == "ingest":
         app = RAGApplication.create(get_settings(), enable_llm=False, enable_reranker=False)
         if args.delete:
-            print("deleted" if app.ingestion.delete_document(args.path) else "not_found")
+            print("deleted" if app.delete_path(args.path) else "not_found")
             return 0
         rows = app.ingest_path(args.path, recursive=not args.no_recursive)
         print(json.dumps([row.__dict__ for row in rows], ensure_ascii=False, indent=2))
@@ -188,8 +199,11 @@ def main() -> int:
             settings, enable_reranker=False if args.no_reranker else None
         )
         dataset = EvaluationRunner.load_dataset(args.dataset or settings.evaluation_dataset)
-        report = EvaluationRunner(app.graph, app.llm).evaluate(dataset, k=args.k)
-        for path in EvaluationRunner.write_report(report, settings.evaluation_output_dir):
+        runner = EvaluationRunner(
+            app.graph, app.llm, run_metadata=app.evaluation_metadata()
+        )
+        report = runner.evaluate(dataset, k=args.k)
+        for path in runner.write_report(report, settings.evaluation_output_dir):
             print(path.resolve())
         return 0
     return 2

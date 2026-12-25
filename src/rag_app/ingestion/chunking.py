@@ -88,17 +88,24 @@ class SectionAwareChunker:
 
     def split_documents(self, documents: Iterable[Document]) -> list[Document]:
         chunks: list[Document] = []
+        # PDF loaders emit one Document per page. Carry the last recognized heading
+        # across page boundaries so a section continued on the next page is not
+        # mislabeled as "General" merely because its heading appeared on page N-1.
+        active_headings: dict[str, str] = {}
         for source_doc in documents:
             text = source_doc.page_content.strip()
             if not text:
                 continue
+            document_id = str(source_doc.metadata.get("document_id", ""))
+            explicit_heading = str(source_doc.metadata.get("section_heading") or "").strip()
+            fallback_heading = explicit_heading or active_headings.get(document_id, "General")
             if self.section_aware:
-                segments = _section_segments(
-                    text,
-                    str(source_doc.metadata.get("section_heading") or "General"),
-                )
+                segments = _section_segments(text, fallback_heading)
             else:
-                segments = [(str(source_doc.metadata.get("section_heading") or "General"), text.splitlines())]
+                segments = [(fallback_heading, text.splitlines())]
+
+            if segments:
+                active_headings[document_id] = segments[-1][0]
 
             for section_index, (heading, lines) in enumerate(segments):
                 section_text = "\n".join(lines).strip()

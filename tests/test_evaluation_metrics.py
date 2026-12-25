@@ -28,3 +28,19 @@ def test_source_level_metrics_count_each_source_only_once():
     assert metrics["recall@2"] == 1.0
     assert metrics["precision@2"] == 0.5
     assert metrics["mrr"] == 0.5
+
+
+def test_dataset_validation_rejects_string_relevance_labels(tmp_path):
+    import json
+
+    import pytest
+
+    from rag_app.evaluation.runner import EvaluationRunner
+
+    dataset = tmp_path / "bad.json"
+    dataset.write_text(
+        json.dumps({"examples": [{"question": "What?", "relevant_sources": "paper.pdf"}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="non-empty list"):
+        EvaluationRunner.load_dataset(dataset)

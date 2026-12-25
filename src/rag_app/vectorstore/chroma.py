@@ -24,24 +24,52 @@ class ChromaStore:
         self.persist_directory = settings.chroma_persist_directory
         self.persist_directory.mkdir(parents=True, exist_ok=True)
         self.contract_path = settings.embedding_contract_path
-        self._validate_existing_contract()
         self.vectorstore = Chroma(
             collection_name=settings.chroma_collection_name,
             embedding_function=embeddings,
             persist_directory=str(self.persist_directory),
             collection_metadata={"hnsw:space": "cosine"},
         )
+        self._validate_existing_contract()
 
     def _validate_existing_contract(self) -> None:
         if not self.contract_path.exists():
+            # Do not silently mix a new embedding model into an existing collection
+            # if its model contract was deleted or lost. Chroma.get is a public API.
+            existing = self.vectorstore.get(limit=1, include=["metadatas"])
+            if existing.get("ids"):
+                raise RuntimeError(
+                    f"Chroma collection '{self.settings.chroma_collection_name}' already contains vectors, "
+                    f"but its embedding contract is missing at '{self.contract_path}'. "
+                    "Restore the contract or back up and rebuild the collection before querying/ingesting."
+                )
             return
         try:
             contract = json.loads(self.contract_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            if not isinstance(contract, dict):
+                raise ValueError("embedding contract must be a JSON object")
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
             raise RuntimeError(f"Could not read embedding contract {self.contract_path}: {exc}") from exc
-        indexed_model = contract.get("model_name")
-        indexed_base_url = contract.get("base_url")
-        indexed_instruction = contract.get("query_instruction")
+        required_fields = {
+            "model_name",
+            "base_url",
+            "dimension",
+            "query_instruction",
+            "collection_name",
+            "distance_metric",
+        }
+        missing_fields = sorted(required_fields.difference(contract))
+        if missing_fields:
+            raise RuntimeError(
+                "Embedding contract is incomplete; refusing to mix potentially incompatible vectors. "
+                f"Missing fields: {', '.join(missing_fields)}. Back up and rebuild the index if the "
+                "original contract cannot be restored."
+            )
+        indexed_model = contract["model_name"]
+        indexed_base_url = contract["base_url"]
+        indexed_instruction = contract["query_instruction"]
+        indexed_collection = contract["collection_name"]
+        indexed_distance = contract["distance_metric"]
         identity_mismatches = []
         if indexed_model and indexed_model != self.embeddings.model_name:
             identity_mismatches.append(f"model index={indexed_model!r}, configured={self.embeddings.model_name!r}")
@@ -51,20 +79,29 @@ class ChromaStore:
             )
         if indexed_instruction and indexed_instruction != self.embeddings.query_instruction:
             identity_mismatches.append("Qwen3 query instruction differs from the stored embedding contract")
+        if indexed_collection and indexed_collection != self.settings.chroma_collection_name:
+            identity_mismatches.append(
+                f"collection index={indexed_collection!r}, configured={self.settings.chroma_collection_name!r}"
+            )
+        if indexed_distance and indexed_distance != "cosine":
+            identity_mismatches.append(
+                f"distance metric index={indexed_distance!r}, configured='cosine'"
+            )
         if identity_mismatches:
             details = "; ".join(identity_mismatches)
             raise RuntimeError(
                 f"Embedding contract mismatch ({details}). Restore the original settings or rebuild the index."
             )
-        indexed_dimension = contract.get("dimension")
-        if indexed_dimension:
-            if self.embeddings.expected_dimension and indexed_dimension != self.embeddings.expected_dimension:
-                raise RuntimeError(
-                    f"Configured embedding dimension {self.embeddings.expected_dimension} does not match "
-                    f"the index dimension {indexed_dimension}."
-                )
-            self.embeddings.expected_dimension = int(indexed_dimension)
-            self.embeddings.dimension = int(indexed_dimension)
+        indexed_dimension = contract["dimension"]
+        if isinstance(indexed_dimension, bool) or not isinstance(indexed_dimension, int) or indexed_dimension < 1:
+            raise RuntimeError("Embedding contract contains an invalid vector dimension")
+        if self.embeddings.expected_dimension and indexed_dimension != self.embeddings.expected_dimension:
+            raise RuntimeError(
+                f"Configured embedding dimension {self.embeddings.expected_dimension} does not match "
+                f"the index dimension {indexed_dimension}."
+            )
+        self.embeddings.expected_dimension = indexed_dimension
+        self.embeddings.dimension = indexed_dimension
 
     def persist_embedding_contract(self) -> None:
         """Persist model identity and detected dimension after successful embedding writes."""
@@ -78,6 +115,8 @@ class ChromaStore:
             "base_url": self.embeddings.base_url,
             "dimension": dimension,
             "query_instruction": self.embeddings.query_instruction,
+            "collection_name": self.settings.chroma_collection_name,
+            "distance_metric": "cosine",
         }
         temp_path = self.contract_path.with_suffix(self.contract_path.suffix + ".tmp")
         temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -136,16 +175,27 @@ class ChromaStore:
             )
         return self.vectorstore.as_retriever(search_type="similarity", search_kwargs=search_kwargs)
 
+    def has_documents(self) -> bool:
+        """Return whether the persistent collection contains at least one vector."""
+        response = self.vectorstore.get(limit=1, include=["metadatas"])
+        return bool(response.get("ids"))
+
     def all_documents(self) -> list[Document]:
         """Read the current collection for rebuilding the in-memory sparse index."""
         response = self.vectorstore.get(include=["documents", "metadatas"])
         contents = response.get("documents") or []
         metadatas = response.get("metadatas") or []
-        return [
+        documents = [
             Document(page_content=content or "", metadata=metadata or {})
             for content, metadata in zip(contents, metadatas, strict=False)
             if content
         ]
+        # Chroma does not promise a meaningful get() order. Stable sorting keeps
+        # BM25 tie-breaking and evaluation runs deterministic across restarts.
+        return sorted(
+            documents,
+            key=lambda document: str(document.metadata.get("chunk_id", "")),
+        )
 
     def close(self) -> None:
         """Chroma persists writes automatically; kept for lifecycle symmetry."""

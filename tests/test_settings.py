@@ -40,6 +40,7 @@ def test_environment_values_can_override_defaults(monkeypatch: pytest.MonkeyPatc
         ("openrouter_max_retries", -1),
         ("chroma_collection_name", "   "),
         ("lm_studio_base_url", "ftp://localhost:1234/v1"),
+        ("openrouter_base_url", "http://openrouter.ai/api/v1"),
     ],
 )
 def test_invalid_values_are_rejected(field: str, value: object) -> None:
@@ -105,3 +106,14 @@ def test_reranker_min_score_must_be_between_zero_and_one(threshold: float):
 def test_lm_studio_embedding_endpoint_must_be_local():
     with pytest.raises(ValidationError, match="loopback"):
         Settings(_env_file=None, lm_studio_base_url="https://api.example.com/v1")
+
+
+def test_python_runtime_requirement_is_fixed_to_311():
+    from pathlib import Path
+    import tomllib
+
+    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["requires-python"] == ">=3.11,<3.12"
+    assert "torch>=2.5,<3.0" in project["project"]["optional-dependencies"]["rerank"]
+    assert "sentence-transformers>=6.3,<7.0" in project["project"]["optional-dependencies"]["rerank"]
+    assert project["tool"]["uv"]["sources"]["torch"]["index"] == "pytorch-cpu"

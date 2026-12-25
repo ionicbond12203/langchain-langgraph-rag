@@ -27,6 +27,7 @@ def build_rag_graph(
     retriever: Any,
     llm: Any,
     reranker: Any | None,
+    allow_query_rewrites: bool = True,
 ):
     """Compile a real LangGraph StateGraph with explicit nodes and conditional edges."""
     graph = StateGraph(RAGState)
@@ -47,7 +48,7 @@ def build_rag_graph(
     graph.add_node(
         "evidence_validation",
         lambda state: validate_evidence_node(
-            state, reranker, settings.min_evidence_documents
+            state, reranker, settings.min_evidence_documents, llm
         ),
     )
     graph.add_node("answer_generation", lambda state: generate_answer_node(state, llm))
@@ -55,9 +56,16 @@ def build_rag_graph(
 
     graph.add_edge(START, "query_analysis")
     graph.add_edge("query_analysis", "retrieval")
+    # Rewriting is meaningful only if an LLM is configured. Ingestion-only graph
+    # construction keeps the path deterministic and does not repeat an unchanged query.
+    max_rewrites = (
+        settings.max_query_rewrites
+        if llm is not None and allow_query_rewrites
+        else 0
+    )
     graph.add_conditional_edges(
         "retrieval",
-        lambda state: route_after_retrieval(state, settings.max_query_rewrites),
+        lambda state: route_after_retrieval(state, max_rewrites),
         {"rerank": "reranking", "rewrite": "query_rewriting", "final": "final_response"},
     )
     graph.add_edge("query_rewriting", "retrieval")
@@ -65,8 +73,12 @@ def build_rag_graph(
     graph.add_edge("context_assembly", "evidence_validation")
     graph.add_conditional_edges(
         "evidence_validation",
-        route_after_evidence,
-        {"generate": "answer_generation", "final": "final_response"},
+        lambda state: route_after_evidence(state, max_rewrites),
+        {
+            "generate": "answer_generation",
+            "rewrite": "query_rewriting",
+            "final": "final_response",
+        },
     )
     graph.add_edge("answer_generation", "final_response")
     graph.add_edge("final_response", END)

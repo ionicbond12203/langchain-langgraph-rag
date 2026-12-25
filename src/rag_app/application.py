@@ -52,13 +52,16 @@ class RAGApplication:
         retriever = build_hybrid_retriever(store, config, metadata_filter=metadata_filter)
         llm = build_chat_model(config) if enable_llm else None
 
+        has_documents = store.has_documents()
         use_reranker = config.reranker_enabled if enable_reranker is None else enable_reranker
-        reranker = CrossEncoderRerankerService(config) if use_reranker else None
+        # Avoid downloading/loading a large local model when the persistent index is empty.
+        reranker = CrossEncoderRerankerService(config) if use_reranker and has_documents else None
         graph = build_rag_graph(
             settings=config,
             retriever=retriever,
             llm=llm,
             reranker=reranker,
+            allow_query_rewrites=has_documents,
         )
         return cls(
             settings=config,
@@ -71,6 +74,30 @@ class RAGApplication:
             graph=graph,
             metadata_filter=metadata_filter,
         )
+
+    def evaluation_metadata(self) -> dict[str, Any]:
+        """Return non-secret configuration needed to reproduce an evaluation run."""
+        return {
+            "embedding_model": self.settings.lm_studio_embedding_model,
+            "embedding_base_url": self.settings.lm_studio_base_url,
+            "chroma_collection": self.settings.chroma_collection_name,
+            "chunk_size_characters": self.settings.chunk_size,
+            "chunk_overlap_characters": self.settings.chunk_overlap,
+            "academic_section_aware": self.settings.academic_section_aware,
+            "dense_top_k": self.settings.dense_top_k,
+            "bm25_top_k": self.settings.bm25_top_k,
+            "hybrid_candidate_k": self.settings.hybrid_candidate_k,
+            "final_top_k": self.settings.final_top_k,
+            "dense_weight": self.settings.dense_weight,
+            "bm25_weight": self.settings.bm25_weight,
+            "rrf_constant": self.settings.rrf_constant,
+            "similarity_threshold": self.settings.similarity_threshold,
+            "reranker_enabled": self.reranker is not None,
+            "reranker_model": self.settings.reranker_model if self.reranker else None,
+            "reranker_device": self.settings.reranker_device if self.reranker else None,
+            "reranker_min_score": self.settings.reranker_min_score,
+            "llm_model": self.settings.openrouter_model if self.llm else None,
+        }
 
     def query(self, question: str) -> dict[str, Any]:
         """Run a user query through the compiled LangGraph and persist detected dimension."""
@@ -90,6 +117,7 @@ class RAGApplication:
             retriever=self.retriever,
             llm=self.llm,
             reranker=self.reranker,
+            allow_query_rewrites=self.store.has_documents(),
         )
 
     def ingest_path(self, path: str | Path, *, recursive: bool = True):
@@ -101,3 +129,10 @@ class RAGApplication:
         if any(result.status in {"indexed", "duplicate"} for result in results):
             self.refresh_retrievers()
         return results
+
+    def delete_path(self, path: str | Path) -> bool:
+        """Delete an indexed source and rebuild the in-memory hybrid retriever."""
+        deleted = self.ingestion.delete_document(path)
+        if deleted:
+            self.refresh_retrievers()
+        return deleted

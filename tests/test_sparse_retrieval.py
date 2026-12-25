@@ -19,3 +19,31 @@ def test_bm25_retriever_returns_relevant_document_and_applies_filter():
     retriever = BM25LangChainRetriever(documents=docs, k=2, metadata_filter={"kind": "paper"})
     results = retriever.invoke("reciprocal rank fusion")
     assert [doc.metadata["chunk_id"] for doc in results] == ["a"]
+
+
+def test_chinese_tokenizer_keeps_single_character_terms():
+    tokens = tokenize_multilingual("检索")
+    assert "检" in tokens
+    assert "索" in tokens
+    assert "检索" in tokens
+
+
+def test_common_terms_with_zero_bm25_score_do_not_return_arbitrary_documents():
+    docs = [
+        Document(page_content="alpha beta", metadata={"chunk_id": "a"}),
+        Document(page_content="alpha gamma", metadata={"chunk_id": "b"}),
+    ]
+    retriever = BM25LangChainRetriever(documents=docs, k=2)
+    # Corpus-wide query terms contain no ranking signal and must not return arbitrary docs.
+    assert retriever.invoke("alpha") == []
+
+
+def test_sparse_candidate_is_retained_even_when_bm25_score_is_zero():
+    docs = [
+        Document(page_content="unique concept alpha", metadata={"chunk_id": "a"}),
+        Document(page_content="different concept beta", metadata={"chunk_id": "b"}),
+    ]
+    retriever = BM25LangChainRetriever(documents=docs, k=2)
+    # With two documents, rank-bm25 can assign IDF=0 to a term present in only
+    # one document. The posting-list match still carries a useful retrieval signal.
+    assert [doc.metadata["chunk_id"] for doc in retriever.invoke("unique")] == ["a"]

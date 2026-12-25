@@ -18,7 +18,11 @@ The only runtime embedding endpoint is LM Studio's local OpenAI-compatible `/v1/
 
 `Instruct: {query_instruction}\nQuery: {query}`
 
-Document text is passed unchanged. The embedding contract JSON records model ID, local base URL, vector dimension, and instruction. Existing indexes fail fast on model ID, endpoint, query-instruction, or dimension mismatch rather than mixing incompatible embedding contracts.
+Document text is passed unchanged. The embedding contract JSON records model ID, local base URL, vector dimension, instruction, collection name, and distance metric. Existing indexes fail fast on model ID, endpoint, query-instruction, collection, distance-metric or dimension mismatch rather than mixing incompatible embedding contracts. If the Chroma collection contains vectors but the contract file is missing, startup also fails closed.
+
+## OpenRouter chat model
+
+`ChatOpenRouter` from the official `langchain-openrouter` package handles chat completions, structured output/function calling, request timeouts, retries and OpenRouter app attribution. The project stores timeout values in seconds and converts them to the integration API's documented millisecond unit. `OPENROUTER_API_KEY` remains a `SecretStr` loaded from `.env`.
 
 ## Vector store and retrieval
 
@@ -30,7 +34,7 @@ Document text is passed unchanged. The embedding contract JSON records model ID,
 
 ## Reranking
 
-`SentenceTransformerCrossEncoder` implements the stable `langchain_core.cross_encoders.BaseCrossEncoder.score` interface. The default ranking path delegates to LangChain Classic `CrossEncoderReranker`. The underlying model is `BAAI/bge-reranker-v2-m3` and `device='cpu'` by default. Batch size and local cache folder are configurable. The reranker does not recalculate embeddings or alter the vector index. Raw Cross-Encoder scores are model-specific; `RERANKER_MIN_SCORE` is optional and must be calibrated by labeled evaluation.
+`SentenceTransformerCrossEncoder` implements the stable `langchain_core.cross_encoders.BaseCrossEncoder.score` interface. The default ranking path delegates to LangChain Classic `CrossEncoderReranker`. The underlying model is `BAAI/bge-reranker-v2-m3` and `device='cpu'` by default. The `rerank` optional dependency uses Sentence Transformers 6.3+ and uv pins PyTorch to its official CPU wheel index. Batch size and local cache folder are configurable. The reranker does not recalculate embeddings or alter the vector index. Raw Cross-Encoder scores are model-specific; `RERANKER_MIN_SCORE` is optional and must be calibrated by labeled evaluation.
 
 ## LangGraph control flow
 
@@ -40,16 +44,20 @@ START
   -> retrieval
       ├── candidates found -> reranking -> context_assembly -> evidence_validation
       │                                             ├── sufficient -> answer_generation -> final_response -> END
-      │                                             └── insufficient ---------------------> final_response -> END
+      │                                             └── insufficient -> query_rewriting -> retrieval
       └── no candidates -> query_rewriting -> retrieval (bounded by MAX_QUERY_REWRITES)
-                            └── still none -> final_response -> END
+                            └── still empty / no rewrite budget -> final_response -> END
 ```
 
-Every node updates a typed `RAGState`. Retrieval failures become explicit state errors. Answer generation is never called when evidence validation fails. Query rewriting is bounded to avoid infinite loops.
+An empty Chroma collection disables rewriting entirely, since no query variation can
+retrieve documents from an empty corpus. Infrastructure errors and reranker failures
+stop the graph immediately rather than falling back to an unranked generation path.
+
+Every node updates a typed `RAGState`. The evidence-validation node first applies the minimum-candidate and optional calibrated reranker-score gates, then uses OpenRouter structured output to judge whether the exact retrieved context is sufficient for the exact question. An insufficient assessment can trigger bounded query rewriting; a validator exception fails closed and stops generation. This semantic classifier is still fallible and is not a formal entailment proof. Retrieval failures become explicit state errors. Answer generation is never called when evidence validation fails.
 
 ## Citation contract
 
-The generation context labels every passage with the real `chunk_id`, source filename, and PDF page number (when available). Structured output requires each factual claim to reference one or more chunk IDs. The node filters every proposed ID against actual context documents and builds displayed source/page values from retrieved metadata, never from model-supplied filenames or page numbers.
+The generation context labels every passage with the real `chunk_id`, source filename, and PDF page number (when available). Structured output requires each factual claim to reference one or more chunk IDs. The node filters every proposed ID against actual context documents and builds displayed source/page values from retrieved metadata, never from model-supplied filenames or page numbers. Each generated claim is also labeled as `direct_evidence` or `reasonable_inference`; this label is a model classification, not a formal entailment proof.
 
 ## Evaluation contract
 

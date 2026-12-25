@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import logging
 from datetime import datetime, timezone
@@ -28,9 +29,16 @@ class FaithfulnessResult(BaseModel):
 class EvaluationRunner:
     """Run a labeled dataset through the actual graph and export reproducible reports."""
 
-    def __init__(self, graph: Any, llm: Any | None = None) -> None:
+    def __init__(
+        self,
+        graph: Any,
+        llm: Any | None = None,
+        *,
+        run_metadata: dict[str, Any] | None = None,
+    ) -> None:
         self.graph = graph
         self.llm = llm
+        self.run_metadata = dict(run_metadata or {})
 
     @staticmethod
     def load_dataset(path: Path) -> list[dict[str, Any]]:
@@ -42,9 +50,11 @@ class EvaluationRunner:
         for index, item in enumerate(data):
             if not isinstance(item, dict) or not str(item.get("question", "")).strip():
                 raise ValueError(f"Evaluation item {index} must contain a non-empty question")
-            if not (item.get("relevant_chunk_ids") or item.get("relevant_sources")):
+            labels = item.get("relevant_chunk_ids") or item.get("relevant_sources")
+            if not isinstance(labels, list) or not labels or any(not str(label).strip() for label in labels):
                 raise ValueError(
-                    f"Evaluation item {index} needs relevant_chunk_ids or relevant_sources labels"
+                    f"Evaluation item {index} needs a non-empty list of relevant_chunk_ids "
+                    "or relevant_sources labels"
                 )
         return data
 
@@ -55,7 +65,9 @@ class EvaluationRunner:
             [("system", FAITHFULNESS_SYSTEM), ("human", FAITHFULNESS_HUMAN)]
         )
         try:
-            judge = self.llm.with_structured_output(FaithfulnessResult)
+            judge = self.llm.with_structured_output(
+                FaithfulnessResult, method="function_calling"
+            )
             result = (prompt | judge).invoke({"answer": answer, "context": context})
             if not isinstance(result, FaithfulnessResult):
                 result = FaithfulnessResult.model_validate(result)
@@ -65,6 +77,10 @@ class EvaluationRunner:
             return None
 
     def evaluate(self, dataset: list[dict[str, Any]], *, k: int = 5) -> dict[str, Any]:
+        if k < 1:
+            raise ValueError("k must be >= 1")
+        if not dataset:
+            raise ValueError("Evaluation dataset must contain at least one example")
         rows: list[dict[str, Any]] = []
         for item in dataset:
             result = self.graph.invoke({"query": item["question"]})
@@ -98,6 +114,24 @@ class EvaluationRunner:
                     "reranked_sources": [
                         doc.metadata.get("source_filename") for doc in result.get("reranked_docs", [])
                     ],
+                    "retrieved_ranking": [
+                        {
+                            "rank": rank,
+                            "chunk_id": doc.metadata.get("chunk_id"),
+                            "source_filename": doc.metadata.get("source_filename"),
+                            "page_number": doc.metadata.get("page_number"),
+                        }
+                        for rank, doc in enumerate(result.get("retrieved_docs", []), start=1)
+                    ],
+                    "reranked_ranking": [
+                        {
+                            "rank": rank,
+                            "chunk_id": doc.metadata.get("chunk_id"),
+                            "source_filename": doc.metadata.get("source_filename"),
+                            "page_number": doc.metadata.get("page_number"),
+                        }
+                        for rank, doc in enumerate(result.get("reranked_docs", []), start=1)
+                    ],
                     "answer": result.get("answer", ""),
                 }
             )
@@ -110,8 +144,13 @@ class EvaluationRunner:
             for row in rows
             if row["answer_faithfulness"] is not None
         ]
+        canonical_dataset = json.dumps(
+            dataset, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
+        )
         return {
             "created_at": datetime.now(timezone.utc).isoformat(),
+            "dataset_sha256": hashlib.sha256(canonical_dataset.encode("utf-8")).hexdigest(),
+            "run_metadata": self.run_metadata,
             "query_count": len(rows),
             "k": k,
             "retrieval_before_rerank": aggregate_metrics(before_rows, metric_names),
@@ -148,6 +187,8 @@ class EvaluationRunner:
                     "faithfulness_score",
                     "retrieved_sources",
                     "reranked_sources",
+                    "retrieved_ranking",
+                    "reranked_ranking",
                     "answer",
                 ],
             )
@@ -162,6 +203,8 @@ class EvaluationRunner:
                         "faithfulness_score": faithfulness.get("score") if faithfulness else "",
                         "retrieved_sources": " | ".join(str(x) for x in row["retrieved_sources"]),
                         "reranked_sources": " | ".join(str(x) for x in row["reranked_sources"]),
+                        "retrieved_ranking": json.dumps(row["retrieved_ranking"], ensure_ascii=False),
+                        "reranked_ranking": json.dumps(row["reranked_ranking"], ensure_ascii=False),
                         "answer": row["answer"],
                     }
                 )
@@ -174,12 +217,26 @@ class EvaluationRunner:
             f"- Created: {report['created_at']}",
             f"- Queries: {report['query_count']}",
             f"- K: {report['k']}",
+            f"- Dataset SHA-256: {report['dataset_sha256']}",
             "",
-            "## Retrieval metrics before reranking",
+            "## Run configuration",
             "",
-            "| Metric | Value |",
-            "|---|---:|",
+            "| Setting | Value |",
+            "|---|---|",
         ]
+        lines.extend(
+            f"| {name} | {json.dumps(value, ensure_ascii=False)} |"
+            for name, value in report.get("run_metadata", {}).items()
+        )
+        lines.extend(
+            [
+                "",
+                "## Retrieval metrics before reranking",
+                "",
+                "| Metric | Value |",
+                "|---|---:|",
+            ]
+        )
         lines.extend(f"| {name} | {value if value is not None else 'N/A'} |" for name, value in before.items())
         lines.extend(["", "## Retrieval metrics after reranking", "", "| Metric | Value |", "|---|---:|"])
         lines.extend(f"| {name} | {value if value is not None else 'N/A'} |" for name, value in after.items())

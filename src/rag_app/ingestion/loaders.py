@@ -13,6 +13,9 @@ from pathlib import Path
 
 import fitz
 from docx import Document as DocxFile
+from docx.oxml.ns import qn
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 from langchain_core.documents import Document
 
 from rag_app.config.constants import SUPPORTED_DOCUMENT_EXTENSIONS
@@ -72,7 +75,7 @@ def load_text(path: Path, document_id: str) -> list[Document]:
 
 
 def load_docx(path: Path, document_id: str) -> list[Document]:
-    """Load DOCX paragraphs/tables, preserving Heading styles as section metadata."""
+    """Load DOCX blocks in document order and retain Heading styles as metadata."""
     try:
         word_doc = DocxFile(path)
     except Exception as exc:
@@ -81,33 +84,32 @@ def load_docx(path: Path, document_id: str) -> list[Document]:
     current_heading = ""
     sections: list[tuple[str, list[str]]] = []
     body: list[str] = []
-    for paragraph in word_doc.paragraphs:
-        text = paragraph.text.strip()
-        if not text:
-            continue
-        style_name = (paragraph.style.name if paragraph.style else "").lower()
-        if style_name.startswith("heading"):
-            if body:
-                sections.append((current_heading, body))
-            current_heading = text
-            body = [text]
-        else:
-            body.append(text)
+
+    for child in word_doc.element.body.iterchildren():
+        if child.tag == qn("w:p"):
+            paragraph = Paragraph(child, word_doc)
+            text = paragraph.text.strip()
+            if not text:
+                continue
+            style_name = (paragraph.style.name if paragraph.style else "").lower()
+            if style_name.startswith("heading"):
+                if body:
+                    sections.append((current_heading, body))
+                current_heading = text
+                body = [text]
+            else:
+                body.append(text)
+        elif child.tag == qn("w:tbl"):
+            table = Table(child, word_doc)
+            table_lines = [
+                " | ".join(cell.text.strip() for cell in row.cells)
+                for row in table.rows
+                if any(cell.text.strip() for cell in row.cells)
+            ]
+            body.extend(table_lines)
+
     if body:
         sections.append((current_heading, body))
-
-    # Preserve tables as readable text. Table text remains attached to the last section.
-    table_lines = [
-        " | ".join(cell.text.strip() for cell in row.cells)
-        for table in word_doc.tables
-        for row in table.rows
-        if any(cell.text.strip() for cell in row.cells)
-    ]
-    if table_lines:
-        if sections:
-            sections[-1][1].extend(table_lines)
-        else:
-            sections.append(("", table_lines))
 
     return [
         Document(

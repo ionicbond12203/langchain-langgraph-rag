@@ -97,6 +97,13 @@ class Settings(BaseSettings):
             raise ValueError("must be an absolute http(s) URL")
         return value.rstrip("/")
 
+    @field_validator("openrouter_base_url")
+    @classmethod
+    def validate_openrouter_tls(cls, value: str) -> str:
+        if urlsplit(value).scheme != "https":
+            raise ValueError("OpenRouter API must use HTTPS to protect the API key in transit")
+        return value
+
     @field_validator("lm_studio_base_url")
     @classmethod
     def validate_local_embedding_host(cls, value: str) -> str:
