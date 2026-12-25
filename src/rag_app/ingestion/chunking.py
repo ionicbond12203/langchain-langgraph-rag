@@ -9,7 +9,6 @@ from collections.abc import Iterable
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-
 _HEADING_ALIASES = {
     "method": "methodology",
     "methods": "methodology",
